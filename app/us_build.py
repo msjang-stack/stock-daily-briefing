@@ -16,7 +16,7 @@ import shutil
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import config, gics, indicators, news, picks, yahoo
+from . import config, gics, indicators, news, picks, us_macro, yahoo
 
 KST = timezone(timedelta(hours=9))
 
@@ -182,6 +182,14 @@ def run():
     inline = {c: v for c, v in charts.items() if c in visible}
     print(f"[미국 차트] 개별 파일 {len(charts):,}개 저장, 페이지 내장 {len(inline)}개")
 
+    # ---------- 거시지표 카드 + 주요 경제 일정 ----------
+    # 실패해도 나머지 페이지는 그대로 나가도록 통째로 감쌉니다.
+    try:
+        extra = us_macro.run()
+    except Exception as e:
+        print(f"[거시·일정] 건너뜀: {type(e).__name__}: {e}")
+        extra = {"macro": [], "calendar": []}
+
     data = {
         "currency": "USD",
         "chartDir": "us/charts/",
@@ -190,6 +198,8 @@ def run():
         "weekday": config.WEEKDAY[dt.weekday()],
         "closeNote": "뉴욕증권거래소 종가 기준",
         "indices": indices,
+        "macro": extra["macro"],
+        "calendar": extra["calendar"],
         "briefing": {"lines": lines, "breadth": {"up": up, "flat": flat, "down": down}},
         "news": market_news,
         "stocks": stocks,

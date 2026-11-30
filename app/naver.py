@@ -188,18 +188,31 @@ def fetch_index(name):
 
 
 def fetch_index_series(name, days=None):
-    """지수 일별 시세 (지수 카드의 추이선용)."""
-    days = days or 40
+    """
+    지수 일별 종가와 날짜 (지수 카드의 추이선 + 큰 차트용).
+    이 엔드포인트는 count를 무시하고 전 기간을 주므로, 최근 days 거래일만 잘라 씁니다.
+    반환: {"d": [YYYYMMDD...], "c": [종가...]} — 같은 순서·같은 길이
+    """
+    days = days or config.INDEX_CHART_DAYS
     code = "KOSPI" if name == "KOSPI" else "KOSDAQ"
     url = (f"https://api.finance.naver.com/siseJson.naver?symbol={code}"
            f"&requestType=1&startTime=20000101&endTime=99991231"
            f"&timeframe=day&count={days}")
     try:
         rows = json.loads(_get(url).text.strip().replace("'", '"'))
-        return [_num(r[4]) for r in rows[1:] if len(r) > 4 and _num(r[4])]
+        d, c = [], []
+        for r in rows[1:]:
+            if len(r) <= 4:
+                continue
+            close = _num(r[4])
+            if not close:
+                continue
+            d.append(str(r[0]))
+            c.append(close)
+        return {"d": d[-days:], "c": c[-days:]}
     except Exception as e:
         print(f"[지수추이] {name} 실패: {type(e).__name__}: {e}")
-        return []
+        return {"d": [], "c": []}
 
 
 # ---------------- 투자자 수급 ----------------

@@ -132,7 +132,10 @@ def run():
             ix = None
         if not ix:
             continue
-        ix["series"] = naver.fetch_index_series(name)
+        ser = naver.fetch_index_series(name)
+        # 카드를 누르면 6개월 차트를 그리므로 날짜까지 같이 둡니다(series와 같은 순서).
+        ix["series"] = ser.get("c") or []
+        ix["dates"] = ser.get("d") or []
         ix.pop("value", None)
         ix["value"] = eok(market_value.get(name))
         ix["flow"] = investors.get(name)

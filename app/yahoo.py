@@ -60,10 +60,12 @@ def fetch_universe():
     return out
 
 
-def fetch_daily(symbol, days=None):
+def fetch_daily(symbol, days=None, round_to=2):
     """
     종목/지수 일별 시세. {d:[YYYYMMDD], c:[...], v:[...]} 또는 실패 시 None.
     range는 넉넉히 잡고 마지막 days개만 씁니다 (휴장일 등으로 부족해지지 않도록).
+    round_to: 종가 반올림 자릿수. 국채금리(^IRX·^TNX)처럼 0.01 미만 변동을
+    살려야 하는 값은 3을 씁니다.
     """
     days = days or config.CHART_DAYS
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
@@ -85,7 +87,7 @@ def fetch_daily(symbol, days=None):
                 continue
             dt = datetime.fromtimestamp(t, tz=timezone.utc)
             d.append(dt.strftime("%Y%m%d"))
-            c.append(round(close, 2))
+            c.append(round(close, round_to))
             v.append(int(vol) if vol else 0)
         if len(c) < 2:
             return None
@@ -122,11 +124,16 @@ def fetch_today_snapshot(universe, pace=0.15, progress_every=100):
     return out
 
 
-def fetch_indices():
-    """S&P500·나스닥·다우 지수의 일별 시세."""
+def fetch_indices(days=None):
+    """
+    S&P500·나스닥·다우 지수의 일별 시세.
+    카드를 누르면 6개월 차트를 바로 그리므로, 추이선(스파크라인)만이 아니라
+    날짜(dates)까지 같이 담아 둡니다. series와 dates는 같은 순서·같은 길이입니다.
+    """
+    days = days or config.INDEX_CHART_DAYS
     out = []
     for symbol, name in INDEX_SYMBOLS:
-        series = fetch_daily(symbol, days=40)
+        series = fetch_daily(symbol, days=days)
         if not series or len(series["c"]) < 2:
             print(f"[미국 지수] {name} 실패")
             continue
@@ -134,6 +141,6 @@ def fetch_indices():
         pct = (p / prev - 1) * 100 if prev else 0.0
         out.append({
             "name": name, "val": p, "chg": round(p - prev, 2), "pct": round(pct, 2),
-            "series": series["c"],
+            "series": series["c"], "dates": series["d"],
         })
     return out

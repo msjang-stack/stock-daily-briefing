@@ -17,6 +17,8 @@ DART_API_KEY = os.environ.get("DART_API_KEY") or None
 CHART_LIMIT = _int("CHART_LIMIT", 800)
 # 차트에 담을 거래일 수
 CHART_DAYS = _int("CHART_DAYS", 60)
+# 지수 카드를 눌렀을 때 보여줄 큰 차트의 거래일 수(약 6개월)
+INDEX_CHART_DAYS = _int("INDEX_CHART_DAYS", 130)
 # 화면에 보여줄 목록 길이
 TOP_N = _int("TOP_N", 10)
 # 내일 주목할 종목 수
