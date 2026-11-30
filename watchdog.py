@@ -67,7 +67,7 @@ def fetch_live_dates():
         if kr is None:
             try:
                 kr_html = _get(f"{base}/", timeout=60)
-                m = re.search(r'"builtAt":"(\d{4}-\d{2}-\d{2}) ', kr_html)
+                m = re.search(r'"builtAt":"(\d{4}-\d{2}-\d{2} \d{2}:\d{2})"', kr_html)
                 if m:
                     kr = m.group(1)
                 else:
@@ -76,7 +76,7 @@ def fetch_live_dates():
                 print(f"[점검] {base}/ 국내 페이지 조회 실패: {type(e).__name__}")
         if us is None:
             try:
-                us = json.loads(_get(f"{base}/us.json")).get("builtAt", " ").split(" ")[0] or None
+                us = json.loads(_get(f"{base}/us.json")).get("builtAt") or None
             except Exception as e:
                 print(f"[점검] {base}/us.json 조회 실패: {type(e).__name__}")
         if issue is None:
@@ -130,13 +130,20 @@ def is_due(market, now):
     return now.weekday() <= (4 if market == "kr" else 5)
 
 
-def needs_rebuild(market, built_date, now):
-    """오늘 것이 아직 안 올라왔으면 True. built_date가 없으면(페이지가 깨졌거나
-    조회 실패) 함부로 다시 띄우지 않고 그대로 둡니다 — 일시적 네트워크 문제로
-    빌드를 계속 걸어대는 쪽이 더 나쁩니다."""
-    if not is_due(market, now) or built_date is None:
+def needs_rebuild(market, built_at, now):
+    """오늘 것이 아직 안 올라왔으면 True.
+    날짜만 비교하면 전날 지연 빌드가 오늘 새벽(예: 05:28)에 돌았을 때
+    '오늘 날짜'로 오판해 정작 오늘 장 마감 빌드를 건너뛰는 문제가 생깁니다.
+    국내는 오늘 15:30 KST, 미국은 오늘 05:30 KST 이후 생성분이어야 오늘 것입니다."""
+    if not is_due(market, now) or built_at is None:
         return False
-    return built_date != now.strftime("%Y-%m-%d")
+    try:
+        built_dt = datetime.strptime(built_at, "%Y-%m-%d %H:%M").replace(tzinfo=KST)
+    except ValueError:
+        return False
+    cutoff_hh, cutoff_mm = (15, 30) if market == "kr" else (5, 30)
+    cutoff = now.replace(hour=cutoff_hh, minute=cutoff_mm, second=0, microsecond=0)
+    return built_dt < cutoff
 
 
 def recently_ran(repo, workflow, token, now_utc):
